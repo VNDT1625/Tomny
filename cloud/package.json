@@ -15,5 +15,8 @@
     "@aws-sdk/client-s3": "3.1184.0",
     "google-auth-library": "11.3.4",
     "pg": "^8.21.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
   }
 }

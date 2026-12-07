@@ -1,0 +1,18 @@
+{
+  "demoOnly": true,
+  "notice": "DEMO ONLY — synthetic rate, not a production offer or provider commitment.",
+  "catalog": {
+    "version": 1,
+    "currency": "TOM",
+    "pricingUnit": "TOM/1K_TOTAL_TOKENS",
+    "rounding": "CEIL_TO_0.000001_TOM",
+    "models": [
+      {
+        "id": "tomny-hosted-demo",
+        "name": "Tomny Hosted Demo (DEMO ONLY)",
+        "capabilities": { "thinking": false, "vision": false, "tools": false },
+        "pricing": { "unit": "TOM/1K_TOTAL_TOKENS", "priceTOM": 0.012345 }
+      }
+    ]
+  }
+}

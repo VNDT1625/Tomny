@@ -436,6 +436,21 @@ created by this checklist. Outlook, Dropbox and Notion use the pinned D-067
 callback; Discord and Trello use the current Cloud origin callback; Telegram is
 BotFather token authentication and has no OAuth redirect.
 
+## Demo 08/12/2026 — preparation only
+
+This is a scheduled demo plan, not permission to execute early. No seed, deployment, public-origin probe, real TOM charge, Desktop shutdown, or rehearsal is run during the 07/12 code/unit preparation window.
+
+The demo catalog is separate from the production catalog: `config/tomny-hosted-models.demo.json` is loaded only when the dedicated demo deployment explicitly sets `TOMNY_DEMO_MODE=1`. The normal production path continues to load `config/tomny-hosted-models.json`, which remains empty until a production model and rate are approved. Never set `TOMNY_DEMO_MODE=1` on the production origin.
+
+The demo TOM seed uses the existing signed credit-mint authority (`mintVerifiedCredit`), not a direct balance update. The script `node cloud/tools/seed-demo-credit.mjs --apply` requires `TOMNY_DEMO_SEED_APPROVED=YES`, a dedicated demo database URL, a demo account UUID, a stable run ID and amount in minor units, plus an externally signed promotional grant envelope and its public key file. The signed event ID and source reference must both be `demo-seed:<TOMNY_DEMO_RUN_ID>`. Reusing the same signed grant is idempotent; if it expires, request a new signed envelope with the same account, run ID, source reference and amount. No private key or real credential is stored in Git. Do not run the script tonight.
+
+| Milestone | Scheduled time (08/12/2026) | Acceptance evidence | Gate |
+|---|---:|---|---|
+| D1 — public Cloud origin | 10:00 | Approved demo origin resolves over HTTPS; TLS and `/health` pass; hosted catalog returns the one demo model only on the demo deployment | Explicit deployment/origin approval; production origin remains unchanged |
+| D2 — real TOM deduction | 14:00 | Dedicated demo account balance before/after; one successful hosted invoke; reserve → settle → refund arithmetic; exact retry replays without a second debit | Signed demo grant and approved demo database/provider; no production account |
+| D3 — task while Desktop is off | 16:00 | Submit a demo task, close Desktop, verify Cloud queue/worker completes it and the result is available after Desktop reconnects | Explicit Desktop shutdown and task-run approval on demo day |
+| D4 — end-to-end rehearsal | 18:00 | Rehearse sign-in, model catalog, balance, hosted invoke, TOM charge, task execution while Desktop is off, reconnect and audit trail | Stop on any mismatch; retain sanitized evidence only |
+
 ## TEST THẬT — deferred to final comprehensive acceptance
 
 This development round is limited to code and unit tests. Do not run Docker,
