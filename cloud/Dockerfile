@@ -7,6 +7,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY package.json ./
+COPY config ./config
 COPY src ./src
 COPY runtime/worker-client.mjs ./runtime/worker-client.mjs
 COPY runtime/token-stream.mjs ./runtime/token-stream.mjs
