@@ -124,3 +124,20 @@ This document is the only intended new Social change for the final S4g documenta
 - Immediately checked for matching Bun processes with PowerShell `Get-CimInstance Win32_Process ... CommandLine -match 'verifySocialDevArtifact'`; result `[exit 0]` and `(no output)`. Therefore zero matching verifier processes remained after this run. The two older processes mentioned by coordination were not individually terminated or altered in this turn; this check confirms no matching process remained at the time of inspection.
 - No additional verifier run was made. No Social test failure was produced by this script fix; package-manager full regression remains unverified due the two MCP internal errors recorded above.
 - This follow-up is intended to be committed together with the packaging document, staging only these two Social-owned files.
+
+## S4j continuation (2026-12-07)
+- MCP bootstrap: PASS; workspace `C:\\NDT\\PJ\\TomniHubOS`.
+- Fetched remote base `bd3287564c107f516441106707a2c19fde3fe8e4`.
+- Created verifier-only commit directly with Git plumbing (temporary index + `hash-object` + `read-tree` + `update-index` + `write-tree` + `commit-tree`), without checkout or modifying the main worktree:
+  - commit: `6892b475040377cc752d82b1a890e70db7d81f65`
+  - title: `fix(social): exit dev artifact verifier after success`
+  - changed path: `scripts/package-apps/verifySocialDevArtifact.ts` only
+  - pushed fast-forward to `tomni-agent-os-private/backup/social-20261207`; `git ls-remote` returned `6892b475040377cc752d82b1a890e70db7d81f65`.
+- The new verifier content adds `process.exit(0);` immediately after the success JSON output; the catch path retains `process.exitCode = 1;`. No verification logic was changed.
+- Ran verifier once in the workspace: `bun scripts/package-apps/verifySocialDevArtifact.ts`; exit 0. Output: `"ok": true`, `"signature": "VALID"`, `"keyId": "tomni-store-dev-local"`, `"packageId": "com.tomni.social"`, six permissions, `"artifactBytes": 1716018`, `"inDevCatalog": true`. Process inspection returned `0` matching `bun.exe` processes with command line containing `verifySocialDevArtifact`.
+- The run used the workspace verifier entrypoint, not an isolated export of the remote commit tree. The remote commit itself was constructed from the fetched remote blob and its success-path exit change. A subsequent command intended to grep the remote blob failed with `The system cannot find the path specified.`; no second verifier run was attempted.
+- Temporary source and temporary index were deleted through MTUI. No temporary index or source is intended for commit.
+- Package-manager regression: full command `bun x vitest run tests/unit/package-manager --maxWorkers=1 --reporter=dot` returned `Script error: The tool failed internally.`; the PowerShell `Start-Process -RedirectStandardOutput/-RedirectStandardError -Wait -PassThru` fallback also returned the same internal error. No test counts, exit code or per-group results were produced. The 75-file/1002-test suite remains NOT VERIFIED; retain S4g bounded group evidence only.
+- A subsequent attempt through `tomny_sub` was blocked by `Unknown or expired sessionId. Call omni_bootstrap_session again.`; bootstrap succeeded afterward. No package-manager test rerun was completed.
+- Remote tip at this checkpoint: `6892b475040377cc752d82b1a890e70db7d81f65`. The packaging document still needs a separate documentation-only commit and push.
+- MCP status: primary bootstrap and git plumbing/push worked. Package-manager test execution remained blocked by repeated internal tool errors.
