@@ -21,6 +21,7 @@ import MobileActionSheet, {
   useAttachEntry,
 } from '@/renderer/components/chat/MobileActionSheet';
 import SendBox from '@/renderer/components/chat/SendBox';
+import MediaCapabilityQuickSettings from '@/renderer/pages/settings/components/media/MediaCapabilityQuickSettings';
 import ThoughtDisplay from '@/renderer/components/chat/ThoughtDisplay';
 import FileAttachButton from '@/renderer/components/media/FileAttachButton';
 import FilePreview from '@/renderer/components/media/FilePreview';
@@ -982,7 +983,8 @@ const TomnyAgenticSendBox: React.FC<{
       <SendBox
                 data-testid='tomnyagentic-sendbox'
         beforeSubmit={beforeLocalSubmit}
-        executionTargetControl={targetControl}
+                executionTargetControl={targetControl}
+        sendButtonPrefix={<MediaCapabilityQuickSettings />}
         onMobilePlusClick={isMobile ? () => setIsMobileSheetOpen(true) : undefined}
         value={content}
         onChange={handleContentChange}

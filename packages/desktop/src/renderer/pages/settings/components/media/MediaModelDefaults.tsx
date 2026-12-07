@@ -21,7 +21,7 @@ const LABELS = {
 };
 
 /** Only expose model/provider combinations with a brokered media transport. */
-export default function MediaModelDefaults(): React.JSX.Element {
+export default function MediaModelDefaults({ compact = false }: { compact?: boolean } = {}): React.JSX.Element {
   const { t } = useTranslation();
   const { data, error: catalogError, mutate } = useProvidersQuery();
   const [defaults, setDefaults] = useState<MediaDefaults>({});
@@ -116,13 +116,13 @@ export default function MediaModelDefaults(): React.JSX.Element {
     state === 'loading' || state === 'loadError' || state === 'saving' || !data || Boolean(catalogError);
   return (
     <section aria-label={t('settings.mediaDefaults.title', { defaultValue: 'Media model defaults' })}>
-      <h3>{t('settings.mediaDefaults.title', { defaultValue: 'Media model defaults' })}</h3>
-      <p>
+            {!compact && <h3>{t('settings.mediaDefaults.title', { defaultValue: 'Media model defaults' })}</h3>}
+      {!compact && <p>
         {t('settings.mediaDefaults.transportNotice', {
           defaultValue:
             'Image uses the exact configured provider. Video uses xAI Grok Imagine Video; audio generation uses ElevenLabs Music; TTS uses OpenAI speech models; STT uses OpenAI, Deepgram or ElevenLabs transcription. Every external media request requires fresh permission. STT uploads the selected audio file only after confirmation.',
         })}
-      </p>
+            </p>}
       {(state === 'loading' || (!data && !catalogError)) && (
         <p role='status'>{t('settings.mediaDefaults.loading', { defaultValue: 'Loading model defaults…' })}</p>
       )}

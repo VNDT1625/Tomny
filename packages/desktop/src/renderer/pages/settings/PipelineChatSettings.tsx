@@ -18,8 +18,6 @@ import { ChatPipelineModal } from '@/renderer/pages/conversation/components/pipe
 import { builtinStageTextKey } from '@/renderer/pages/conversation/components/pipeline/pipelineUtils';
 import NotActiveNotice from './components/NotActiveNotice';
 import SettingsPageWrapper from './components/SettingsPageWrapper';
-
-import MediaModelDefaults from './components/media/MediaModelDefaults';
 import HarnessCenter from './components/HarnessCenter';
 
 type PlannedRow = { title: string; description: string };
@@ -217,10 +215,6 @@ const PipelineChatSettings: React.FC = () => {
               )}
             </div>
           )}
-        </Card>
-
-        <Card bordered className='rd-12px'>
-          <MediaModelDefaults />
         </Card>
 
         <details className='rd-12px bg-fill-1 p-16px'>
