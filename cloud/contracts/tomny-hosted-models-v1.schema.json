@@ -128,8 +128,10 @@
         "error": {
           "enum": [
             "IDEMPOTENCY_KEY_REQUIRED",
-            "INVALID_MODEL_REQUEST",
+                                    "INVALID_MODEL_REQUEST",
             "UNAUTHORIZED",
+            "IDENTITY_UNAVAILABLE",
+            "LEDGER_UNAVAILABLE",
             "TOM_ACCOUNT_NOT_FOUND",
             "HOSTED_MODEL_NOT_FOUND",
             "TOM_INSUFFICIENT_BALANCE",

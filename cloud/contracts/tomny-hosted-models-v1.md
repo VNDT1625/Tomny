@@ -101,7 +101,7 @@ Idempotency-Key: 8b90e4b1-2d48-4f7b-8db5-123456789abc
 
 - `messages`: 1–64 entries; roles are `system`, `user`, or `assistant`; content is plain text in v1.
 - `maxOutputTokens`: integer 1–8192. Server enforces it at the provider.
-- `Idempotency-Key`: required, 8–128 printable ASCII characters. Scope is per authenticated account.
+- `Idempotency-Key`: required, 8–128 printable non-space ASCII characters. Scope is per authenticated account.
 - Server estimates input tokens using the selected provider's trusted tokenizer; client estimates are ignored.
 
 Success:
@@ -131,16 +131,22 @@ Success:
 4. If sufficient, move the estimated amount from available to reserved and persist an invocation row before calling the provider.
 5. On successful provider response with valid usage, settle the actual amount and refund the unused reservation in one transaction.
 6. If the provider errors, times out, or returns invalid usage before a successful result, release the full reservation and persist a replayable failure. Tomny absorbs any provider-side cost that may already have occurred; the user's TOM balance is not charged.
-7. Never automatically retry a provider call whose outcome is uncertain. A new user attempt requires a new idempotency key.
+7. Never automatically retry a provider call whose outcome is uncertain. A new user attempt requires a new idempotency key. If the provider succeeds but the ledger settlement transaction fails, return a ledger error and leave the reservation for reconciliation; do not call the provider again or silently release a possibly chargeable result.
 
 ### Idempotency
 
-The durable uniqueness key is `(account_id, Idempotency-Key)`.
+The durable uniqueness key is `(owner_id, Idempotency-Key)`, where `owner_id` is the authenticated Supabase account UUID used by `hub_credit_accounts`.
 
 - Same key + same model + same canonical request: return the stored status/body; never call the provider or debit again.
 - Same key + different model/request: HTTP 409 `IDEMPOTENCY_KEY_REUSED`.
 - Same key while the original invocation is reserved/in progress: HTTP 409 `IDEMPOTENCY_IN_PROGRESS`; do not start a second provider call.
 - Successful and failed results are both retained for replay. v1 does not expire idempotency records.
+
+### Canonical request hash
+
+The request identity is the lowercase hexadecimal SHA-256 digest of the UTF-8 bytes of `JSON.stringify({modelId, messages, maxOutputTokens})`, with object properties inserted in exactly that order. `messages` retains the array order and each message retains the `role`/`content` property order supplied by the client; validation rejects extra properties without reordering the accepted fields. The ledger compares both this `requestHash` and `modelId` for an existing `(owner_id, Idempotency-Key)`.
+
+A replay returns the exact previously stored HTTP status and JSON response body. It does not reconstruct the response, call the provider, settle again, or debit again. The success replay fixture is `cloud/test/fixtures/tomny-hosted/invoke-success.json`.
 
 ## Error codes
 
@@ -155,6 +161,8 @@ The durable uniqueness key is `(account_id, Idempotency-Key)`.
 | 409 | `IDEMPOTENCY_KEY_REUSED` | Key already belongs to a different request |
 | 409 | `IDEMPOTENCY_IN_PROGRESS` | Matching key has an active reservation |
 | 503 | `HOSTED_PROVIDER_UNAVAILABLE` | Provider is disabled/unavailable; full reservation is released |
+| 503 | `LEDGER_UNAVAILABLE` | Credit ledger/migration unavailable; no automatic provider retry |
+| 503 | `IDENTITY_UNAVAILABLE` | Identity service cannot verify the caller |
 | 502 | `PROVIDER_USAGE_INVALID` | Provider returned invalid/missing usage; full reservation is released |
 
 Example insufficient-balance response:
@@ -177,7 +185,23 @@ Example insufficient-balance response:
 - Parse `ok:false` and `error`; show the additional balance/estimate fields for `TOM_INSUFFICIENT_BALANCE`.
 - Mock responses from `cloud/test/fixtures/tomny-hosted/`. Fixture prices/balance are synthetic and must never be displayed as a live offer.
 
+### Desktop error mapping
+
+Desktop-1 normalizes the Cloud error contract as follows. Codes marked unchanged are preserved verbatim; any code not listed here is also passed through unchanged until a versioned mapping is agreed.
+
+| HTTP | Cloud `error` | Desktop error |
+|---:|---|---|
+| 400 | `INVALID_MODEL_REQUEST`, `IDEMPOTENCY_KEY_REQUIRED` | `TOMNY_HOSTED_REQUEST_INVALID` |
+| 401 | `UNAUTHORIZED` | `TOMNY_HOSTED_AUTH_REQUIRED` |
+| 404 | `TOM_ACCOUNT_NOT_FOUND` | `TOMNY_HOSTED_ACCOUNT_NOT_FOUND` |
+| 404 | `HOSTED_MODEL_NOT_FOUND` | `TOMNY_HOSTED_MODEL_NOT_FOUND` |
+| 402 | `TOM_INSUFFICIENT_BALANCE` | `TOM_INSUFFICIENT_BALANCE` (unchanged) |
+| 409 | `IDEMPOTENCY_KEY_REUSED` | `TOMNY_HOSTED_IDEMPOTENCY_CONFLICT` |
+| 409 | `IDEMPOTENCY_IN_PROGRESS` | `IDEMPOTENCY_IN_PROGRESS` (unchanged) |
+| 503 | `HOSTED_PROVIDER_UNAVAILABLE`, `LEDGER_UNAVAILABLE`, `IDENTITY_UNAVAILABLE` | `TOMNY_HOSTED_PROVIDER_UNAVAILABLE` |
+| 502 | `PROVIDER_USAGE_INVALID` | `TOMNY_HOSTED_PROVIDER_USAGE_INVALID` |
+
 ## TEST THẬT — later acceptance only
 
-This round does not register a provider, configure provider credentials, call a real model, mint TOM, charge a real account, or perform billing.
+The default server provider adapter is deliberately disabled; the endpoint contract and ledger flow are testable with an injected mock provider. This round does not register a provider, configure provider credentials, call a real model, mint TOM, charge a real account, or perform billing.
 The final TEST THẬT pass must verify the approved catalog/rate, identity integration, database migration and ledger update timestamp, provider usage reporting, reserve/refund behavior, concurrent invocations, idempotency replay across process restart, and a real test account's balance before/after a successful and failed invocation.

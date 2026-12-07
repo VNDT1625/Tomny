@@ -4,6 +4,14 @@
     "status": 401,
     "body": { "ok": false, "error": "UNAUTHORIZED" }
   },
+      "identityUnavailable": {
+    "status": 503,
+    "body": { "ok": false, "error": "IDENTITY_UNAVAILABLE" }
+  },
+  "ledgerUnavailable": {
+    "status": 503,
+    "body": { "ok": false, "error": "LEDGER_UNAVAILABLE" }
+  },
   "accountNotFound": {
     "status": 404,
     "body": { "ok": false, "error": "TOM_ACCOUNT_NOT_FOUND" }
@@ -29,8 +37,20 @@
     "status": 409,
     "body": { "ok": false, "error": "IDEMPOTENCY_IN_PROGRESS" }
   },
-  "providerUnavailable": {
+      "providerUnavailable": {
     "status": 503,
     "body": { "ok": false, "error": "HOSTED_PROVIDER_UNAVAILABLE" }
+  },
+  "invalidModelRequest": {
+    "status": 400,
+    "body": { "ok": false, "error": "INVALID_MODEL_REQUEST" }
+  },
+  "hostedModelNotFound": {
+    "status": 404,
+    "body": { "ok": false, "error": "HOSTED_MODEL_NOT_FOUND" }
+  },
+  "providerUsageInvalid": {
+    "status": 502,
+    "body": { "ok": false, "error": "PROVIDER_USAGE_INVALID" }
   }
 }

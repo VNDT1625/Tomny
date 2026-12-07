@@ -4,6 +4,7 @@ import {readFile} from 'node:fs/promises';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const schema = JSON.parse(await read('../contracts/tomny-hosted-models-v1.schema.json'));
+const contract = await read('../contracts/tomny-hosted-models-v1.md');
 const catalog = JSON.parse(await read('./fixtures/tomny-hosted/catalog.json'));
 const balance = JSON.parse(await read('./fixtures/tomny-hosted/balance.json'));
 const success = JSON.parse(await read('./fixtures/tomny-hosted/invoke-success.json'));
@@ -57,7 +58,20 @@ test('error fixtures expose stable HTTP status and JSON error codes', () => {
   }
   assert.equal(errors.insufficientBalance.status, 402);
   assert.equal(errors.insufficientBalance.body.error, 'TOM_INSUFFICIENT_BALANCE');
-  assert.equal(errors.idempotencyKeyRequired.status, 400);
+      assert.equal(errors.idempotencyKeyRequired.status, 400);
+    const errorTable = contract.split('## Error codes')[1]?.split('Example insufficient-balance response:')[0] ?? '';
+  const requiredCodes = [...errorTable.matchAll(/\|\s*\d+\s*\|\s*`([A-Z0-9_]+)`\s*\|/g)].map((match) => match[1]);
+  assert.ok(requiredCodes.length > 0, 'contract error table must contain codes');
+  const fixtureCodes = new Set(Object.values(errors).filter(value => value && typeof value === 'object' && value.body).map(value => value.body.error));
+  for (const code of requiredCodes) assert.ok(fixtureCodes.has(code), `missing error fixture: ${code}`);
+});
+
+test('replayed invoke-success fixture matches the v1 success schema shape', () => {
+  assert.deepEqual(Object.keys(success).sort(), schema.$defs.invokeResponse.required.slice().sort());
+  assert.deepEqual(Object.keys(success.model).sort(), ['id']);
+  assert.deepEqual(Object.keys(success.output).sort(), ['content','role']);
+  assert.deepEqual(Object.keys(success.usage).sort(), ['inputTokens','outputTokens','totalTokens']);
+  assert.deepEqual(Object.keys(success.charge).sort(), ['balanceTOM','chargedTOM','currency','refundedTOM','reservedTOM','unit']);
 });
 
 test('production catalog is versioned but contains no invented model or rate', () => {

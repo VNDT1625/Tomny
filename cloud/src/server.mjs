@@ -8,6 +8,8 @@ import { readDistribution, selectReleases, updaterFeed } from './distribution.mj
 import { storeRequest, storeDownload, storeCheckout, storePublish } from './store.mjs';
 import { workspaceRoute } from './workspace.mjs';
 import {textConfig,intelligenceRoute} from './intelligence.mjs';
+import {createHostedModelRoute,createDisabledHostedProvider,loadHostedModelCatalogForEnvironment} from './hosted-models.mjs';
+import {createSqlHostedModelLedger} from './hosted-model-ledger.mjs';
 import {workflowsRoute} from './workflows.mjs';
 import {pushConfig,pushRoute} from './push.mjs';
 const push=pushConfig(process.env,{registrationOnly:true});
@@ -63,6 +65,9 @@ async function transaction(fn) {
   try { await client.query('BEGIN'); const result=await fn(client); await client.query('COMMIT'); return result; }
   catch(e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
 }
+const hostedCatalog=await loadHostedModelCatalogForEnvironment({demoMode:process.env.TOMNY_DEMO_MODE==='1'});
+const hostedLedger=createSqlHostedModelLedger({db,transaction});
+const hostedRoute=createHostedModelRoute({catalog:hostedCatalog,provider:createDisabledHostedProvider(),ledger:hostedLedger,authenticate:account});
 const webAssets = new Map([
     ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/store', ['index.html', 'text/html; charset=utf-8']],
@@ -120,6 +125,7 @@ const server=createServer(async(req,res)=>{
             if(isOauthCallbackPath(path)&&method==='GET'){
       try{await oauthCallback({url,transaction,cfg:oauthMcp});res.writeHead(303,{location:'/#connectors','cache-control':'no-store','referrer-policy':'no-referrer'});return res.end();}catch{return send(res,400,{error:'OAuth authorization failed; return to Cloud and retry.'});}
     }
+        if(await hostedRoute({path,method,req,res,body,send}))return;
     const owner=await account(req);
         if(!accountAllowed(owner))return send(res,429,{error:'Account rate limit reached'});
         if(await jobStreamRoute({path,method,owner,db,req,res,reauthorize:()=>account(req)}))return;
