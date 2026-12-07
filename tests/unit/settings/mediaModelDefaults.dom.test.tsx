@@ -2,8 +2,9 @@ import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
-const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), catalog: vi.fn() }));
+const mocks = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn(), catalog: vi.fn(), getConversation: vi.fn(), updateConversation: vi.fn() }));
 vi.mock('@/common/adapter/ipcBridge', () => ({
+  conversation: { get: { invoke: mocks.getConversation }, update: { invoke: mocks.updateConversation } },
   systemSettings: {
     getClientConfig: { invoke: mocks.read },
     setClientConfig: { invoke: mocks.write },
@@ -118,6 +119,43 @@ describe('media model defaults', () => {
     await screen.findByText('Saved model unavailable — choose another or clear');
     expect(screen.getByLabelText('Video')).toHaveValue('["gone","old"]');
     expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+    it('saves chat A independently, keeps chat B inherited and promotes only on explicit click', async () => {
+    const defaults = { image: { providerId: 'a', modelId: 'shared' } };
+    const extras = new Map<string, Record<string, unknown>>([['chat-a', {}], ['chat-b', {}]]);
+    mocks.read.mockResolvedValue({ 'ai.mediaModelDefaults': defaults });
+    mocks.getConversation.mockImplementation(async ({ id }: { id: string }) => ({ id, extra: extras.get(id) }));
+    mocks.updateConversation.mockImplementation(async ({ id, updates }: { id: string; updates: { extra: Record<string, unknown> } }) => {
+      extras.set(id, { ...extras.get(id), ...updates.extra });
+      return true;
+    });
+    mocks.write.mockImplementation(async ({ value }: { value: unknown }) => {
+      mocks.read.mockResolvedValue({ 'ai.mediaModelDefaults': value });
+    });
+    const first = render(<MediaModelDefaults compact conversationId='chat-a' />);
+    const image = screen.getByLabelText('Image');
+    await waitFor(() => expect(image).not.toBeDisabled());
+    expect(image).toHaveValue('');
+    expect(screen.getByRole('option', { name: 'Use app default · A / shared' })).toBeTruthy();
+    fireEvent.change(image, { target: { value: '["b","shared"]' } });
+    await screen.findByText('Model defaults saved.');
+    expect(extras.get('chat-a')).toEqual({ media_model_overrides: { image: { providerId: 'b', modelId: 'shared' } } });
+    expect(extras.get('chat-b')).toEqual({});
+    expect(mocks.write).not.toHaveBeenCalled();
+    first.unmount();
+    const second = render(<MediaModelDefaults compact conversationId='chat-b' />);
+    await waitFor(() => expect(screen.getByLabelText('Image')).not.toBeDisabled());
+    expect(screen.getByLabelText('Image')).toHaveValue('');
+    second.unmount();
+    render(<MediaModelDefaults compact conversationId='chat-a' />);
+    await waitFor(() => expect(screen.getByLabelText('Image')).toHaveValue('["b","shared"]'));
+    fireEvent.click(screen.getByRole('button', { name: 'Set as app default' }));
+    await waitFor(() => expect(mocks.write).toHaveBeenCalledWith(expect.objectContaining({ key: 'ai.mediaModelDefaults', value: { image: { providerId: 'b', modelId: 'shared' } } })));
+    await waitFor(() => expect(screen.getByRole('option', { name: 'Use app default · B / shared' })).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Image'), { target: { value: '' } });
+    await waitFor(() => expect(extras.get('chat-a')).toEqual({ media_model_overrides: {} }));
+    expect(extras.get('chat-b')).toEqual({});
   });
 
   it('fails closed for malformed or credential-bearing persisted references', async () => {

@@ -1,6 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { configService } from '@/common/config/configService';
+import { ipcBridge } from '@/common';
+import type { TChatConversation } from '@/common/config/storage';
+import { setConversationMediaPreference } from '@/common/config/mediaConversationPreferences';
 import { supportsMediaModel } from '@/common/config/providerMediaCapabilities';
 import { useProvidersQuery } from '@/renderer/hooks/agent/useModelProviderList';
 import {
@@ -21,10 +24,11 @@ const LABELS = {
 };
 
 /** Only expose model/provider combinations with a brokered media transport. */
-export default function MediaModelDefaults({ compact = false }: { compact?: boolean } = {}): React.JSX.Element {
+export default function MediaModelDefaults({ compact = false, conversationId }: { compact?: boolean; conversationId?: string } = {}): React.JSX.Element {
   const { t } = useTranslation();
   const { data, error: catalogError, mutate } = useProvidersQuery();
-  const [defaults, setDefaults] = useState<MediaDefaults>({});
+    const [defaults, setDefaults] = useState<MediaDefaults>({});
+  const [inherited, setInherited] = useState<MediaDefaults>({});
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'saved' | 'loadError' | 'saveError'>('loading');
   const busy = useRef(false);
   const mounted = useRef(false);
@@ -65,9 +69,13 @@ export default function MediaModelDefaults({ compact = false }: { compact?: bool
     void configService
       .whenReady()
       .then(() => configService.refresh(CONFIG_KEY))
-      .then((value) => {
-        const parsed = parseMediaDefaults(value);
+            .then(async (value) => {
+        const global = parseMediaDefaults(value);
+        const conversation = conversationId ? await ipcBridge.conversation.get.invoke({ id: conversationId }) : undefined;
+        if (conversationId && !conversation) throw new Error('MEDIA_CONVERSATION_NOT_FOUND');
+        const parsed = conversationId ? parseMediaDefaults(conversation?.extra.media_model_overrides) : global;
         if (active) {
+          setInherited(global);
           setDefaults(parsed);
           setState('ready');
         }
@@ -79,7 +87,7 @@ export default function MediaModelDefaults({ compact = false }: { compact?: bool
       active = false;
       mounted.current = false;
     };
-  }, [attempt]);
+    }, [attempt, conversationId]);
 
   const save = async (modality: MediaModality, value: string): Promise<void> => {
     if (busy.current) return;
@@ -91,8 +99,21 @@ export default function MediaModelDefaults({ compact = false }: { compact?: bool
     else delete next[modality];
     busy.current = true;
     setState('saving');
-    try {
-            const expected = parseMediaDefaults(next);
+        try {
+      if (conversationId) {
+        const conversation = await ipcBridge.conversation.get.invoke({ id: conversationId });
+        if (!conversation) throw new Error('MEDIA_CONVERSATION_NOT_FOUND');
+        const expected = setConversationMediaPreference(conversation.extra.media_model_overrides, modality, option?.reference);
+        const ok = await ipcBridge.conversation.update.invoke({ id: conversationId, merge_extra: true,
+          updates: { extra: { media_model_overrides: expected } as TChatConversation['extra'] } });
+        if (!ok) throw new Error('MEDIA_CONVERSATION_UPDATE_FAILED');
+        const saved = await ipcBridge.conversation.get.invoke({ id: conversationId });
+        if (!saved) throw new Error('MEDIA_CONVERSATION_NOT_FOUND');
+        const confirmed = parseMediaDefaults(saved.extra.media_model_overrides);
+        if (mounted.current) { setDefaults(confirmed); setState(JSON.stringify(confirmed) === JSON.stringify(expected) ? 'saved' : 'saveError'); }
+        return;
+      }
+      const expected = parseMediaDefaults(next);
       await configService.set(CONFIG_KEY, expected);
       const confirmed = parseMediaDefaults(await configService.refresh(CONFIG_KEY));
       if (JSON.stringify(confirmed) !== JSON.stringify(expected)) {
@@ -105,14 +126,32 @@ export default function MediaModelDefaults({ compact = false }: { compact?: bool
         setState('saved');
       }
     } catch {
-      configService.setLocal(CONFIG_KEY, previous);
+            if (!conversationId) configService.setLocal(CONFIG_KEY, previous);
       if (mounted.current) setState('saveError');
     } finally {
       busy.current = false;
     }
   };
 
+    const promote = async (modality: MediaModality): Promise<void> => {
+    const reference = defaults[modality];
+    if (!conversationId || !reference || busy.current) return;
+    if (!optionsByModality[modality].some(option => option.value === mediaReferenceKey(reference))) return;
+    busy.current = true;
+    setState('saving');
+    try {
+      const previous = parseMediaDefaults(await configService.refresh(CONFIG_KEY));
+      const expected = setConversationMediaPreference(previous, modality, reference);
+      await configService.set(CONFIG_KEY, expected);
+      const confirmed = parseMediaDefaults(await configService.refresh(CONFIG_KEY));
+      if (mounted.current) { setInherited(confirmed); setState(JSON.stringify(confirmed) === JSON.stringify(expected) ? 'saved' : 'saveError'); }
+    } catch {
+      if (mounted.current) setState('saveError');
+    } finally { busy.current = false; }
+  };
+
   const unavailable =
+
     state === 'loading' || state === 'loadError' || state === 'saving' || !data || Boolean(catalogError);
   return (
     <section aria-label={t('settings.mediaDefaults.title', { defaultValue: 'Media model defaults' })}>
@@ -167,7 +206,7 @@ export default function MediaModelDefaults({ compact = false }: { compact?: bool
                     void save(modality, event.target.value);
                   }}
                 >
-                  <option value=''>{t('settings.mediaDefaults.none', { defaultValue: 'Not selected (clear)' })}</option>
+                                    <option value=''>{conversationId ? t('settings.mediaDefaults.inherit', { defaultValue: 'Use app default' }) + (inherited[modality] ? ' · ' + (options.find(option => option.value === mediaReferenceKey(inherited[modality]!))?.label ?? t('settings.mediaDefaults.unavailable', { defaultValue: 'Unavailable' })) : '') : t('settings.mediaDefaults.none', { defaultValue: 'Not selected (clear)' })}</option>
                   {missing && (
                     <option value={value} disabled>
                       {t('settings.mediaDefaults.unavailable', {
@@ -181,7 +220,8 @@ export default function MediaModelDefaults({ compact = false }: { compact?: bool
                     </option>
                   ))}
                 </select>
-              </label>
+                            </label>
+              {conversationId && reference && !missing && <button type='button' onClick={() => void promote(modality)}>{t('settings.mediaDefaults.makeDefault', { defaultValue: 'Set as app default' })}</button>}
             </p>
           );
         })}

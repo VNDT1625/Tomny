@@ -325,6 +325,8 @@ export const readCapabilityMode = (value: unknown): CapabilityMode =>
   value === 'auto' || value === 'manual' ? value : DEFAULT_CAPABILITY_MODE;
 /** Runtime metadata shared by every conversation backend during the native Tomny cutover. */
 export type TomnyConversationRuntimeMetadata = {
+  /** Per-chat media model references; missing modalities inherit the app defaults. */
+  media_model_overrides?: import('./mediaConversationPreferences').ConversationMediaPreferences;
   /** Persisted /plan proposal, user decision and execution milestones. */
   tomny_plan?: import('@/common/chat/slash/planCommand').ConversationPlan;
   tomny_core_session_id?: string;

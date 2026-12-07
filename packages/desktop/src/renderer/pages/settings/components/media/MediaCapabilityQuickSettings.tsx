@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import MediaModelDefaults from './MediaModelDefaults';
 
-/** Quick access to the same persisted settings; no second settings store. */
-export default function MediaCapabilityQuickSettings(): React.JSX.Element {
+/** Overrides are persisted on the conversation, not in global preferences. */
+export default function MediaCapabilityQuickSettings({ conversationId }: { conversationId: string }): React.JSX.Element {
   const { i18n } = useTranslation();
   const vi = i18n?.language?.startsWith('vi');
   const navigate = useNavigate();
@@ -17,9 +17,9 @@ export default function MediaCapabilityQuickSettings(): React.JSX.Element {
       title={title}
       content={open ? <div className='flex flex-col gap-8px max-w-320px max-h-65vh overflow-auto'>
         <p className='m-0 text-12px text-t-secondary'>
-          {vi ? 'Các lựa chọn này hiện là mặc định toàn ứng dụng.' : 'These choices currently apply to the entire app.'}
+          {vi ? 'Chỉ áp dụng cho cuộc trò chuyện này. Có thể kế thừa mặc định ứng dụng.' : 'Applies only to this conversation. You can inherit app defaults.'}
         </p>
-        <MediaModelDefaults compact />
+        <MediaModelDefaults compact conversationId={conversationId} />
         <Button type='text' size='small' onClick={() => { setOpen(false); navigate('/settings/aiconfig'); }}>
           {vi ? 'Mở cài đặt năng lực AI' : 'Open AI capability settings'}
         </Button>

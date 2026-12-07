@@ -58,12 +58,13 @@ describe('Tomni CLI external image handoff', () => {
   it('sends a Main-verified external CLI result to Tomni while keeping the user text', async () => {
     const h = await create();
     const image = path.join(h.folder, 'render.png');
-    vi.spyOn(ProcessConfig, 'get').mockResolvedValue({
+    vi.spyOn(ProcessConfig, 'get').mockImplementation(async key => key === 'tools.externalImageAgent' ? ({
       provider: 'external-cli',
       agentId: 'opencode',
       autoReturn: true,
       fallback: true,
-    } as never);
+        } as never) : undefined as never);
+
     vi.mocked(delegateExternalImage).mockResolvedValue({ imagePath: image, agentId: 'opencode', usedFallback: false });
     await h.service.send({ conversation_id: h.conversation.id, input: '/image a mountain' });
     expect(delegateExternalImage).toHaveBeenCalledWith(
@@ -91,14 +92,30 @@ describe('Tomni CLI external image handoff', () => {
     expect(delegateExternalImage).not.toHaveBeenCalled();
   });
 
+    it('routes a persisted chat override into the native runtime without altering another chat or the app default', async () => {
+    const h = await create();
+    const second = await h.service.create({ type: 'tomnyagentic', name: 'Second chat', extra: { workspace: h.folder, tomny_core_target_id: 'tomny' } });
+    const global = { image: { providerId: 'global', modelId: 'global-image' } };
+    vi.spyOn(ProcessConfig, 'get').mockImplementation(async key => (key === 'ai.mediaModelDefaults' ? global : undefined) as never);
+    const overrides = { image: { providerId: 'chat-a', modelId: 'chat-image' } };
+    const saved = await h.service.update(h.conversation.id, { extra: { media_model_overrides: overrides } } as never, true);
+    expect(saved).toBe(true);
+    await h.service.send({ conversation_id: h.conversation.id, input: '/image tree' });
+    await h.service.send({ conversation_id: second.id, input: '/image lake' });
+    expect(h.starts[0][8]?.directImage).toEqual({ ...overrides.image, prompt: 'tree' });
+    expect(h.starts[1][8]?.directImage).toEqual({ ...global.image, prompt: 'lake' });
+    expect(delegateExternalImage).not.toHaveBeenCalled();
+  });
+
   it('does not delegate an ordinary Tomni chat turn even when enabled', async () => {
     const h = await create();
-    vi.spyOn(ProcessConfig, 'get').mockResolvedValue({
+    vi.spyOn(ProcessConfig, 'get').mockImplementation(async key => key === 'tools.externalImageAgent' ? ({
       provider: 'external-cli',
       agentId: 'auto',
       autoReturn: true,
       fallback: true,
-    } as never);
+        } as never) : undefined as never);
+
     await h.service.send({ conversation_id: h.conversation.id, input: 'Describe the project' });
     expect(delegateExternalImage).not.toHaveBeenCalled();
     expect(h.starts[0][2]).toBe('Describe the project');
@@ -106,12 +123,13 @@ describe('Tomni CLI external image handoff', () => {
 
   it('fails closed to a truthful Tomni prompt if no delegate can produce an image', async () => {
     const h = await create();
-    vi.spyOn(ProcessConfig, 'get').mockResolvedValue({
+    vi.spyOn(ProcessConfig, 'get').mockImplementation(async key => key === 'tools.externalImageAgent' ? ({
       provider: 'external-cli',
       agentId: 'auto',
       autoReturn: true,
       fallback: true,
-    } as never);
+        } as never) : undefined as never);
+
     vi.mocked(delegateExternalImage).mockResolvedValue(undefined);
     await h.service.send({ conversation_id: h.conversation.id, input: '/image mountains' });
     expect(h.starts[0][2]).toContain('No supervised external CLI returned a valid local image');

@@ -984,7 +984,7 @@ const TomnyAgenticSendBox: React.FC<{
                 data-testid='tomnyagentic-sendbox'
         beforeSubmit={beforeLocalSubmit}
                 executionTargetControl={targetControl}
-        sendButtonPrefix={<MediaCapabilityQuickSettings />}
+        sendButtonPrefix={<MediaCapabilityQuickSettings key={conversation_id} conversationId={conversation_id} />}
         onMobilePlusClick={isMobile ? () => setIsMobileSheetOpen(true) : undefined}
         value={content}
         onChange={handleContentChange}

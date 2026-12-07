@@ -63,6 +63,8 @@ import type { ProjectPlanStore } from '@process/resources/plan/projectPlanStore'
 import { parseLiveImageOutputUpdate } from '@/common/chat/liveImageOutput';
 import { detectMediaGenerationKind } from '@/common/chat/mediaGeneration';
 import { applyMediaPreference } from '@process/services/agentChat/mediaPreference';
+import { resolveConversationMediaDefaults } from '@/common/config/mediaConversationPreferences';
+import { parseMediaDefaults } from '@/common/config/mediaDefaultsContract';
 import { selectDirectImageRequest } from '@process/services/agentChat/directImageMedia';
 import {
   galleryToolSearchQuery,
@@ -1310,7 +1312,10 @@ export class NativeConversationService {
   ): Promise<boolean> {
     const current = await this.repository.getConversation(id);
     if (!current) return false;
-    const copied = clone(updates);
+        const copied = clone(updates);
+    if (copied.extra?.media_model_overrides !== undefined) {
+      copied.extra.media_model_overrides = parseMediaDefaults(copied.extra.media_model_overrides);
+    }
     // A harness binding belongs to the session, not an editable renderer field.
     if (copied.extra) {
       delete copied.extra.tomny_harness;
@@ -1909,13 +1914,14 @@ export class NativeConversationService {
         ? Boolean(await customHarnessForConversation(conversation.id))
                 : false;
       const mediaDefaults=!customExecution&&!nativeCliCommand&&!planTurn&&detectMediaGenerationKind(input)
-        ? await ProcessConfig.get('ai.mediaModelDefaults').catch(():undefined=>undefined):undefined;
+        ? resolveConversationMediaDefaults(await ProcessConfig.get('ai.mediaModelDefaults'), conversation.extra.media_model_overrides):undefined;
       const directImage=!customExecution&&!nativeCliCommand&&!planTurn&&targetFor(conversation)==='tomny'&&
         (conversation.extra.surface??'chat')==='chat'&&!params.files?.length&&!workspaceReferences.length
         ? selectDirectImageRequest(input,mediaDefaults):null;
       if(signal.aborted)throw Error('CHAT_PIPELINE_CANCELLED');
       if (
-        !directImage &&
+                !directImage &&
+        !mediaDefaults?.image &&
         !customExecution &&
         !nativeCliCommand &&
         targetFor(conversation) === 'tomny' &&
